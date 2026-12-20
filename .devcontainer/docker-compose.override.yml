@@ -1,4 +1,5 @@
 services:
-  db:    
+  db:
+    image: mongo:8.2
     volumes:
       - ../../_data/mongodb-data:/data/db
