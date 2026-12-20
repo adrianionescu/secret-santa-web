@@ -1,6 +1,6 @@
 {
   "info": {
-    "explanation": "this is just for fun, to let Claude run queries from the chat. Not involved in the app in any way."
+    "explanation": "this is just for fun, to let the agents run queries from the chat. Not involved in the app in any way."
   },
   "mcpServers": {
     "mongodb": {

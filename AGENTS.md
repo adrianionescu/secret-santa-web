@@ -1,4 +1,4 @@
-# Secret Santa — Claude Code Instructions
+# Secret Santa — Agent Instructions
 
 ## Project structure
 
