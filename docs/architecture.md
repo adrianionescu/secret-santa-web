@@ -65,7 +65,7 @@ secret-santa-web/
 |---|---|---|
 | `GET` | `/sessions` | All sessions, newest first |
 | `GET` | `/sessions/latest` | Most recent session (`{ session, found }`) |
-| `POST` | `/sessions/generate-pairs` | Generate pairs without saving (`{ participants }`) |
+| `POST` | `/sessions/generate-pairs` | Generate pairs without saving (`{ participants, start }`) |
 | `POST` | `/sessions` | Persist a session (`{ name, participants, pairs, createdAt? }`) |
 | `DELETE` | `/sessions/:name` | Delete a session by name |
 | `DELETE` | `/sessions` | Delete all sessions |
@@ -115,7 +115,7 @@ DB_PROVIDER=firestore  → FirestoreSessionRepository  (GCP production)
 
 ### Pair Generation Algorithm
 
-Pairs are generated using a **Fisher-Yates shuffle** applied to the receiver list. The algorithm retries up to 100 times until it produces a valid assignment where:
+The selected participant gives first and receives last. Randomized backtracking builds one cycle through all participants with these constraints:
 - No participant is paired with themselves
 - No `(giver → receiver)` pair matches any pair from the previous session
 

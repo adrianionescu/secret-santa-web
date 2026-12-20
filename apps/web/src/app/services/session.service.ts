@@ -10,10 +10,10 @@ export class SessionService {
   private readonly base = `${environment.backendUrl}/sessions`;
   private readonly http = inject(HttpClient);
 
-  generatePairs(participants: string[]): Observable<{ pairs: string; participants: string[] }> {
+  generatePairs(participants: string[], start: string): Observable<{ pairs: string; participants: string[] }> {
     return this.http.post<{ pairs: string; participants: string[] }>(
       `${this.base}/generate-pairs`,
-      { participants }
+      { participants, start }
     );
   }
 

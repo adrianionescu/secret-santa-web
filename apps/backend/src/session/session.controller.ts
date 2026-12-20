@@ -19,8 +19,8 @@ export class SessionController {
   }
 
   @Post('generate-pairs')
-  async generatePairs(@Body() body: { participants: string[] }) {
-    const pairs = await this.sessionService.generatePairs(body.participants);
+  async generatePairs(@Body() body: { participants: string[]; start: string }) {
+    const pairs = await this.sessionService.generatePairs(body.participants, body.start);
     return { pairs, participants: body.participants };
   }
 

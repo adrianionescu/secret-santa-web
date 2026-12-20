@@ -17,6 +17,7 @@ export class SessionFormComponent implements OnInit {
   private readonly sessionService = inject(SessionService);
 
   names: string[] = [];
+  startIndex: number | null = null;
   newName = '';
   generatedPairs: Pair[] | null = null;
   generatedPairsJson = '';
@@ -31,7 +32,7 @@ export class SessionFormComponent implements OnInit {
     // Pre-fill names from the most recent session
     this.sessionService.getLatestSession().subscribe({
       next: (session) => {
-        if (session && session.participants.length > 0) {
+        if (!this.names.length && session && session.participants.length > 0) {
           this.names = [...session.participants];
         }
       },
@@ -39,7 +40,24 @@ export class SessionFormComponent implements OnInit {
     });
   }
 
+  get start(): string {
+    return this.startIndex === null ? '' : this.names[this.startIndex].trim();
+  }
+
+  toggleStart(index: number) {
+    this.startIndex = this.startIndex === index ? null : index;
+    this.resetDraw();
+  }
+
+  resetDraw() {
+    if (!this.start) this.startIndex = null;
+    this.generatedPairs = null;
+    this.generatedPairsJson = '';
+    this.error = '';
+  }
+
   addName() {
+    this.resetDraw();
     if (this.newName.trim()) {
       this.names.push(this.newName.trim());
       this.newName = '';
@@ -49,7 +67,13 @@ export class SessionFormComponent implements OnInit {
   }
 
   removeName(index: number) {
+    if (this.startIndex === index) {
+      this.startIndex = null;
+    } else if (this.startIndex !== null && this.startIndex > index) {
+      this.startIndex--;
+    }
     this.names.splice(index, 1);
+    this.resetDraw();
   }
 
   trackByIndex(index: number) { return index; }
@@ -69,9 +93,13 @@ export class SessionFormComponent implements OnInit {
       this.error = 'All participant names must be unique.';
       return;
     }
-    this.error = '';
+    if (!participants.includes(this.start)) {
+      this.error = 'Choose who starts and ends the chain.';
+      return;
+    }
+    this.resetDraw();
     this.generating = true;
-    this.sessionService.generatePairs(participants).subscribe({
+    this.sessionService.generatePairs(participants, this.start).subscribe({
       next: (res) => {
         this.generatedPairsJson = res.pairs;
         this.generatedParticipants = res.participants;
@@ -79,7 +107,7 @@ export class SessionFormComponent implements OnInit {
         this.generating = false;
       },
       error: (err) => {
-        this.error = err.message || 'Failed to generate pairs.';
+        this.error = err.error?.message || err.message || 'Failed to generate pairs.';
         this.generating = false;
       }
     });

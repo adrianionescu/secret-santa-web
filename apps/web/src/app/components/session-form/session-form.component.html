@@ -1,16 +1,28 @@
 <div class="session-form">
   <h2>Participants</h2>
+  @if (names.length) {
+    <p>Tick the participant who starts and ends the chain.</p>
+  }
 
   <div class="names-list">
     @for (name of names; track $index; let i = $index) {
       <div class="name-row">
         <input
+          type="checkbox"
+          [checked]="startIndex === i"
+          [disabled]="generating || !name.trim()"
+          [attr.aria-label]="'Start and end with ' + name"
+          (change)="toggleStart(i)"
+        />
+        <input
           type="text"
           [(ngModel)]="names[i]"
+          (ngModelChange)="resetDraw()"
+          [disabled]="generating"
           placeholder="Enter name"
           class="name-input"
         />
-        <button class="btn-remove" (click)="removeName(i)" title="Remove">✕</button>
+        <button class="btn-remove" [disabled]="generating" (click)="removeName(i)" title="Remove">✕</button>
       </div>
     }
   </div>
@@ -19,11 +31,12 @@
     <input
       type="text"
       [(ngModel)]="newName"
+      [disabled]="generating"
       placeholder="New participant name"
       class="name-input"
       (keyup.enter)="addName()"
     />
-    <button class="btn-add" (click)="addName()" title="Add">+</button>
+    <button class="btn-add" [disabled]="generating" (click)="addName()" title="Add">+</button>
   </div>
 
   @if (error) {
@@ -31,7 +44,7 @@
   }
 
   <div class="actions">
-    <button class="btn-primary" (click)="generatePairs()" [disabled]="generating">
+    <button class="btn-primary" (click)="generatePairs()" [disabled]="generating || !start">
       {{ generating ? 'Generating...' : 'Generate Pairs' }}
     </button>
     <button class="btn-secondary" (click)="promptSave()" [disabled]="!generatedPairsJson || saving">

@@ -13,7 +13,12 @@ export class SessionService {
     private readonly sessionRepository: ISessionRepository,
   ) {}
 
-  async generatePairs(participants: string[]): Promise<string> {
+  async generatePairs(participants: string[], start: string): Promise<string> {
+    if (!Array.isArray(participants) || participants.length < 2 ||
+        participants.some(name => typeof name !== 'string' || !name.trim()) ||
+        new Set(participants).size !== participants.length || !participants.includes(start)) {
+      throw new BadRequestException('Choose a start from at least two unique participants.');
+    }
     const latest = await this.sessionRepository.findMostRecent();
     let previousPairs: Pair[] = [];
     if (latest) {
@@ -23,7 +28,7 @@ export class SessionService {
         previousPairs = [];
       }
     }
-    const pairs = this.generatePairsWithConstraints(participants, previousPairs);
+    const pairs = this.generatePairsWithConstraints(participants, previousPairs, start);
     return JSON.stringify(pairs);
   }
 
@@ -69,37 +74,41 @@ export class SessionService {
   private generatePairsWithConstraints(
     participants: string[],
     previousPairs: Pair[],
+    start: string,
   ): Pair[] {
-    const prevSet = new Set(
-      previousPairs.map((p) => `${p.giver}:${p.receiver}`),
-    );
     const idMap = this.generateUniqueIds(participants, previousPairs);
+    const allowed = (giver: string, receiver: string) =>
+      !previousPairs.some(p => p.giver === giver && p.receiver === receiver);
 
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const receivers = [...participants];
-      // Fisher-Yates shuffle
-      for (let i = receivers.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [receivers[i], receivers[j]] = [receivers[j], receivers[i]];
+    // Try participants in random order, backtracking if the chain cannot close.
+    const chain = [start];
+    function extend(remaining: string[]): boolean {
+      const last = chain[chain.length - 1];
+      if (!remaining.length) return allowed(last, start);
+
+      const choices = remaining.filter(name => allowed(last, name));
+      while (choices.length) {
+        const [next] = choices.splice(Math.floor(Math.random() * choices.length), 1);
+        chain.push(next);
+        if (extend(remaining.filter(name => name !== next))) return true;
+        chain.pop();
       }
-
-      const pairs: Pair[] = participants.map((giver, i) => ({
-        giver,
-        receiver: receivers[i],
-        giverId: idMap.get(giver) as string,
-        receiverId: idMap.get(receivers[i]) as string,
-      }));
-
-      // Check: no self-pairing, no repeat from previous session
-      const valid = pairs.every(
-        (p) =>
-          p.giver !== p.receiver && !prevSet.has(`${p.giver}:${p.receiver}`),
-      );
-
-      if (valid) return pairs;
+      return false;
     }
 
-    throw new Error('Could not generate valid pairs after 100 attempts');
+    if (!extend(participants.filter(name => name !== start))) {
+      throw new BadRequestException('No complete chain avoids repeating previous pairs.');
+    }
+
+    return chain.map((giver, i) => {
+      const receiver = chain[(i + 1) % chain.length];
+      return {
+        giver,
+        receiver,
+        giverId: idMap.get(giver) as string,
+        receiverId: idMap.get(receiver) as string,
+      };
+    });
   }
 
   private static readonly ANIMAL_IDS = [
@@ -109,7 +118,7 @@ export class SessionService {
 
   private generateUniqueIds(participants: string[], previousPairs: Pair[]): Map<string, string> {
     if (participants.length > SessionService.ANIMAL_IDS.length) {
-      throw new Error(
+      throw new BadRequestException(
         `Too many participants: maximum is ${SessionService.ANIMAL_IDS.length}.`,
       );
     }

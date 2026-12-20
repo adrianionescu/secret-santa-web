@@ -13,6 +13,7 @@
 }
 .name-input {
   flex: 1;
+  min-width: 0;
   padding: 8px 12px;
   border: 1px solid #ddd;
   border-radius: 4px;
@@ -92,3 +93,4 @@
 }
 .save-dialog h3 { margin: 0 0 16px; }
 .save-actions { display: flex; gap: 12px; margin-top: 16px; }
+

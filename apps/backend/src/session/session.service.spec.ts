@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { SessionService } from './session.service';
-import { ISessionRepository, SESSION_REPOSITORY_TOKEN, SessionModel } from '@secret-santa/shared';
+import { Pair, ISessionRepository, SESSION_REPOSITORY_TOKEN, SessionModel } from '@secret-santa/shared';
 
 const mockRepo = (): jest.Mocked<ISessionRepository> => ({
   findAll: jest.fn(),
@@ -32,16 +32,41 @@ describe('SessionService', () => {
   describe('generatePairs', () => {
     beforeEach(() => repo.findMostRecent.mockResolvedValue(null));
 
+    it('visits everyone once and returns to the chosen giver', async () => {
+      const names = ['Alice', 'Bob', 'Carol', 'Dave'];
+      const pairs: Pair[] = JSON.parse(await service.generatePairs(names, 'Carol'));
+      expect(pairs[0].giver).toBe('Carol');
+      expect(pairs.map(p => p.giver).sort()).toEqual(names);
+      pairs.forEach((pair, i) => {
+        const next = pairs[(i + 1) % pairs.length];
+        expect(pair.receiver).toBe(next.giver);
+        expect(pair.receiverId).toBe(next.giverId);
+      });
+    });
+
+    it('requires a unique starting participant', async () => {
+      await expect(service.generatePairs(['A', 'B'], 'C')).rejects.toThrow(BadRequestException);
+      await expect(service.generatePairs(['A', 'A'], 'A')).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects a chain when the closing pair is forbidden', async () => {
+      repo.findMostRecent.mockResolvedValue({
+        name: 'prev', createdAt: '', participants: ['A', 'B', 'C'],
+        pairs: JSON.stringify([{ giver: 'B', receiver: 'A' }]),
+      });
+      await expect(service.generatePairs(['A', 'B'], 'A')).rejects.toThrow('No complete chain');
+    });
+
     it('produces one pair per participant', async () => {
       const participants = ['Alice', 'Bob', 'Carol'];
-      const result = JSON.parse(await service.generatePairs(participants));
+      const result = JSON.parse(await service.generatePairs(participants, 'Bob'));
       expect(result).toHaveLength(3);
     });
 
     it('never pairs a participant with themselves', async () => {
       const participants = ['Alice', 'Bob', 'Carol', 'Dave'];
       for (let i = 0; i < 20; i++) {
-        const pairs = JSON.parse(await service.generatePairs(participants));
+        const pairs = JSON.parse(await service.generatePairs(participants, 'Bob'));
         pairs.forEach((p: { giver: string; receiver: string }) =>
           expect(p.giver).not.toBe(p.receiver)
         );
@@ -50,7 +75,7 @@ describe('SessionService', () => {
 
     it('assigns unique animal IDs to all participants', async () => {
       const participants = ['Alice', 'Bob', 'Carol'];
-      const pairs = JSON.parse(await service.generatePairs(participants));
+      const pairs = JSON.parse(await service.generatePairs(participants, 'Bob'));
       const ids = pairs.map((p: { giverId: string }) => p.giverId);
       expect(new Set(ids).size).toBe(participants.length);
     });
@@ -71,7 +96,7 @@ describe('SessionService', () => {
       repo.findMostRecent.mockResolvedValue(previous);
 
       for (let i = 0; i < 20; i++) {
-        const pairs = JSON.parse(await service.generatePairs(participants));
+        const pairs = JSON.parse(await service.generatePairs(participants, 'Bob'));
         expect(pairs.find((p: { giver: string; receiver: string }) =>
           p.giver === 'Alice' && p.receiver === 'Bob'
         )).toBeUndefined();
@@ -80,14 +105,14 @@ describe('SessionService', () => {
 
     it('throws when participant count exceeds the animal ID pool', async () => {
       const tooMany = Array.from({ length: 11 }, (_, i) => `P${i}`);
-      await expect(service.generatePairs(tooMany)).rejects.toThrow('Too many participants');
+      await expect(service.generatePairs(tooMany, 'P0')).rejects.toThrow('Too many participants');
     });
 
     it('handles corrupt previous-session pairs gracefully', async () => {
       repo.findMostRecent.mockResolvedValue({
         name: 'bad', createdAt: '', participants: [], pairs: 'not-json',
       });
-      const result = JSON.parse(await service.generatePairs(['Alice', 'Bob']));
+      const result = JSON.parse(await service.generatePairs(['Alice', 'Bob'], 'Bob'));
       expect(result).toHaveLength(2);
     });
   });
