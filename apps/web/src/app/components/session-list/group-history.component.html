@@ -1,0 +1,23 @@
+<div class="table-scroll" tabindex="0" role="region" aria-label="Group history">
+  <table>
+    <caption>Rows show who gave. Columns show who received.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Giver ↓ / Recipient →</th>
+        @for (name of history().participants; track name) {
+          <th scope="col">{{ name }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of history().rows; track row.giver) {
+        <tr>
+          <th scope="row">{{ row.giver }}</th>
+          @for (cell of row.cells; track $index) {
+            <td [class.self]="row.giver === history().participants[$index]">{{ cell }}</td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

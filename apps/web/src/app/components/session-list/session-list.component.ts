@@ -1,19 +1,22 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SessionService } from '../../services/session.service';
 import { Pair, SessionModel } from '@secret-santa/shared';
+import { GroupHistoryComponent } from './group-history.component';
 
 @Component({
   selector: 'app-session-list',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, GroupHistoryComponent],
   templateUrl: './session-list.component.html',
   styleUrls: ['./session-list.component.css'],
 })
 export class SessionListComponent implements OnInit {
   private readonly sessionService = inject(SessionService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   sessions: SessionModel[] = [];
+  view: 'sessions' | 'history' = 'sessions';
   loading = false;
   error = '';
   confirmDeleteName: string | null = null;
@@ -30,10 +33,12 @@ export class SessionListComponent implements OnInit {
       next: (sessions) => {
         this.sessions = sessions;
         this.loading = false;
+        this.changeDetector.markForCheck();
       },
       error: (err) => {
         this.error = err.message || 'Failed to load sessions.';
         this.loading = false;
+        this.changeDetector.markForCheck();
       }
     });
   }
