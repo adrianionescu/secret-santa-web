@@ -73,11 +73,15 @@ export class SessionListComponent implements OnInit {
     return `Draga ${pair.giver} tu esti ${pair.giverId} si ai cadou pentru ${pair.receiverId}`;
   }
 
-  copyMessage(pair: Pair, key: string) {
-    navigator.clipboard.writeText(this.formatMessage(pair)).then(() => {
+  async copyText(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.error = '';
       this.copiedKey = key;
       setTimeout(() => { this.copiedKey = null; }, 2000);
-    });
+    } catch {
+      this.error = 'Could not copy to the clipboard.';
+    }
   }
 
   parsePairs(pairsJson: string): Pair[] {
@@ -93,21 +97,12 @@ export class SessionListComponent implements OnInit {
 
   exportSession(session: SessionModel) {
     const pairs = this.parsePairs(session.pairs);
-    const lines = [
-      `Session: ${session.name}`,
-      `Date: ${session.createdAt}`,
-      `Participants: ${session.participants.join(', ')}`,
-      '',
-      'Pairs:',
-      ...pairs.map(p => `${p.giver} (${p.giverId}) -> ${p.receiver} (${p.receiverId})`),
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${session.name}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (!pairs.length) {
+      this.error = 'No assignments to export.';
+      return;
+    }
+    const lines = pairs.map(({ receiver, giver }) => `${receiver} tu ai primit cadou de la ${giver}`);
+    void this.copyText(lines.join('\n'), session.name + ':export');
   }
 
   exportAllSessions() {
