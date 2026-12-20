@@ -112,8 +112,8 @@ export class SessionService {
   }
 
   private static readonly ANIMAL_IDS = [
-    'marmota', 'pisica', 'suricata', 'veverita', 'capybara',
-    'panda rosu', 'vulpe fennec', 'chinchilla', 'quokka', 'axolotl',
+    'Marmota', 'Pisica', 'Suricata', 'Veverita', 'Capybara',
+    'Panda rosu', 'Vulpe fennec', 'Chinchilla', 'Quokka', 'Axolotl',
   ];
 
   private generateUniqueIds(participants: string[], previousPairs: Pair[]): Map<string, string> {

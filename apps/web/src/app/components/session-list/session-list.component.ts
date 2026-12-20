@@ -163,7 +163,7 @@ export class SessionListComponent implements OnInit {
   }
 
   private parseSessionsFile(content: string): Array<{ name: string; participants: string[]; pairs: string; createdAt?: string }> {
-    return content.split(/\n---\n/)
+    return content.split(/\r?\n---\r?\n/)
       .map(block => this.parseSessionBlock(block.trim()))
       .filter((s): s is { name: string; participants: string[]; pairs: string; createdAt?: string } => s !== null);
   }
